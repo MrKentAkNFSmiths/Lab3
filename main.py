@@ -1,49 +1,42 @@
-"""Командная строка каталога аудиторий.
-
-Примеры:
-
-    python3 main.py add --id A-101 --name "Лекционная 101" --category лекционная \
-        --year 1985 --capacity 120 --floor 2
-    python3 main.py list
-    python3 main.py get --id A-101
-    python3 main.py find --category лаборатория
-    python3 main.py find --name 101
-    python3 main.py remove --id A-101
-    python3 main.py save --file rooms.json
-    python3 main.py load --file rooms.json
-"""
-
 import argparse
 import os
 import sys
 
-from classrooms import Catalog, Classroom, CatalogError
+from classrooms import Catalog, CatalogError, Classroom
 from classrooms.storage import load, save
 
-DEFAULT_FILE = "rooms.json"
+FILE = "rooms.json"
 
 
-def open_catalog(path: str) -> Catalog:
-    """Загрузить каталог из файла, если файл есть."""
+def open_catalog(path):
     if os.path.exists(path):
         return load(path)
     return Catalog()
 
 
-def print_rooms(rooms) -> None:
+def show(rooms):
     if not rooms:
         print("ничего не найдено")
         return
-    print(f"{'ID':<8} {'Название':<28} {'Категория':<16} {'Год':<6} {'Мест':<6} {'Этаж'}")
+    print("ID       Название                     Категория        Год    Мест   Этаж")
     for room in rooms:
         print(
-            f"{room.room_id:<8} {room.name:<28} {room.category:<16} "
-            f"{room.year:<6} {room.capacity:<6} {room.floor}"
+            room.room_id.ljust(8)
+            + " "
+            + room.name.ljust(28)
+            + " "
+            + room.category.ljust(16)
+            + " "
+            + str(room.year).ljust(6)
+            + " "
+            + str(room.capacity).ljust(6)
+            + " "
+            + str(room.floor)
         )
-    print(f"всего: {len(rooms)}")
+    print("всего: " + str(len(rooms)))
 
 
-def cmd_add(args) -> None:
+def do_add(args):
     catalog = open_catalog(args.file)
     room = Classroom(
         room_id=args.id,
@@ -55,94 +48,99 @@ def cmd_add(args) -> None:
     )
     catalog.add(room)
     save(catalog, args.file)
-    print(f"добавлено: {room.room_id} — {room.name}")
+    print("добавлено: " + room.room_id + " - " + room.name)
 
 
-def cmd_list(args) -> None:
-    print_rooms(list(open_catalog(args.file)))
+def do_list(args):
+    show(list(open_catalog(args.file)))
 
 
-def cmd_get(args) -> None:
+def do_get(args):
     catalog = open_catalog(args.file)
-    print_rooms([catalog.get(args.id)])
+    show([catalog.get(args.id)])
 
 
-def cmd_remove(args) -> None:
+def do_remove(args):
     catalog = open_catalog(args.file)
     room = catalog.remove(args.id)
     save(catalog, args.file)
-    print(f"удалено: {room.room_id} — {room.name}")
+    print("удалено: " + room.room_id + " - " + room.name)
 
 
-def cmd_find(args) -> None:
+def do_find(args):
     catalog = open_catalog(args.file)
     if args.category:
-        print_rooms(catalog.find_by_category(args.category))
+        show(catalog.find_by_category(args.category))
     else:
-        print_rooms(catalog.find_by_name(args.name))
+        show(catalog.find_by_name(args.name))
 
 
-def cmd_save(args) -> None:
+def do_save(args):
     save(open_catalog(args.file), args.file)
-    print(f"сохранено в {args.file}")
+    print("сохранено в " + args.file)
 
 
-def cmd_load(args) -> None:
+def do_load(args):
     catalog = load(args.file)
-    print(f"загружено из {args.file}")
-    print_rooms(list(catalog))
+    print("загружено из " + args.file)
+    show(list(catalog))
 
 
-def build_parser() -> argparse.ArgumentParser:
+def make_parser():
     parser = argparse.ArgumentParser(description="Каталог учебных аудиторий")
-    parser.add_argument("--file", default=DEFAULT_FILE, help="файл каталога")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--file", default=FILE, help="файл каталога")
+    sub = parser.add_subparsers(dest="command")
 
-    add = sub.add_parser("add", help="добавить аудиторию")
+    add = sub.add_parser("add")
     add.add_argument("--id", required=True)
     add.add_argument("--name", required=True)
     add.add_argument("--category", required=True)
     add.add_argument("--year", type=int, required=True)
     add.add_argument("--capacity", type=int, required=True)
     add.add_argument("--floor", type=int, required=True)
-    add.set_defaults(func=cmd_add)
+    add.set_defaults(func=do_add)
 
-    listing = sub.add_parser("list", help="показать все")
-    listing.set_defaults(func=cmd_list)
+    listing = sub.add_parser("list")
+    listing.set_defaults(func=do_list)
 
-    get = sub.add_parser("get", help="показать по ID")
+    get = sub.add_parser("get")
     get.add_argument("--id", required=True)
-    get.set_defaults(func=cmd_get)
+    get.set_defaults(func=do_get)
 
-    remove = sub.add_parser("remove", help="удалить по ID")
+    remove = sub.add_parser("remove")
     remove.add_argument("--id", required=True)
-    remove.set_defaults(func=cmd_remove)
+    remove.set_defaults(func=do_remove)
 
-    find = sub.add_parser("find", help="поиск по категории или названию")
+    find = sub.add_parser("find")
     find.add_argument("--category")
     find.add_argument("--name")
-    find.set_defaults(func=cmd_find)
+    find.set_defaults(func=do_find)
 
-    save_cmd = sub.add_parser("save", help="сохранить в файл")
-    save_cmd.set_defaults(func=cmd_save)
+    save_cmd = sub.add_parser("save")
+    save_cmd.set_defaults(func=do_save)
 
-    load_cmd = sub.add_parser("load", help="загрузить из файла")
-    load_cmd.set_defaults(func=cmd_load)
+    load_cmd = sub.add_parser("load")
+    load_cmd.set_defaults(func=do_load)
 
     return parser
 
 
-def main() -> int:
-    parser = build_parser()
+def main():
+    parser = make_parser()
     args = parser.parse_args()
 
+    if not hasattr(args, "func"):
+        parser.print_help()
+        return 0
+
     if args.command == "find" and not args.category and not args.name:
-        parser.error("укажите --category или --name")
+        print("укажите --category или --name")
+        return 1
 
     try:
         args.func(args)
-    except CatalogError as error:
-        print(f"ошибка: {error}", file=sys.stderr)
+    except CatalogError as e:
+        print("ошибка: " + str(e))
         return 1
     return 0
 

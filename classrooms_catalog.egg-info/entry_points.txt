@@ -1,0 +1,2 @@
+[console_scripts]
+classrooms = main:main
